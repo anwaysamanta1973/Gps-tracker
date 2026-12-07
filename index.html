@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My GPS Tracker</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet/dist/leaflet.css">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f2f5f9;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #1e293b;
+        }
+
+        .info {
+            background: white;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+        }
+
+        #map {
+            height: 450px;
+            width: 100%;
+            border-radius: 10px;
+        }
+
+        .status {
+            color: green;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>My GPS Tracking Dashboard</h1>
+
+    <div class="info">
+        <p id="status">Connecting to tracker...</p>
+        <p id="coordinates">Location: Waiting...</p>
+        <p id="speed">Speed: -- km/h</p>
+        <p id="updated">Last update: --</p>
+    </div>
+
+    <div id="map"></div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+const DEVICE = "ESP32_TRACKER_01";
+
+// Replace with your actual Supabase Project URL
+const API_URL = "https://wmtfrypwkcwyjkgjbrsp.supabase.co/functions/v1/gps-api";
+
+// Keep your existing Publishable Key here
+const SUPABASE_KEY = "sb_publishable_XAtO4wdMrSRapFNRWnSyYg_k4HJLQXq";
+
+// Create map
+const map = L.map("map").setView([22.5726, 88.3639], 13);
+
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors"
+}).addTo(map);
+
+// Create marker
+const marker = L.marker([22.5726, 88.3639]).addTo(map);
+
+async function getGPSLocation() {
+    const response = await fetch(
+        `${API_URL}?device_id=${DEVICE}`,
+        {
+            headers: {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`
+            }
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || "GPS API error");
+    }
+
+    return result.location;
+}
+
+// Update map and information
+async function updateLocation() {
+    try {
+        const location = await getGPSLocation();
+
+        if (!location) {
+            document.getElementById("status").textContent =
+                "Waiting for GPS data...";
+            return;
+        }
+
+        const lat = Number(location.lat);
+        const lon = Number(location.lon);
+
+        marker.setLatLng([lat, lon]);
+        map.setView([lat, lon], 16);
+
+        document.getElementById("status").textContent =
+            "GPS Connected";
+
+        document.getElementById("coordinates").textContent =
+            `Location: ${lat}, ${lon}`;
+
+        document.getElementById("speed").textContent =
+            `Speed: ${location.speed || 0} km/h`;
+
+        document.getElementById("updated").textContent =
+            `Last update: ${location.updated_at}`;
+
+    } catch (error) {
+        document.getElementById("status").textContent =
+            "Connection error: " + error.message;
+    }
+}
+
+// Refresh every 5 seconds
+updateLocation();
+setInterval(updateLocation, 5000);
+
+</script>
+
+</body>
+</html>
